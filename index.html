@@ -1,0 +1,982 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>復習計画カレンダー（reverse固定）</title>
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --panel:#101826;
+      --panel2:#0f1724;
+      --text:#e7edf7;
+      --muted:#a7b4c7;
+      --line:#233044;
+      --accent:#5aa9ff;
+      --accent2:#7c5cff;
+      --danger:#ff5a6a;
+      --ok:#49d17c;
+      --off:#7b8596;
+      --chip:#162338;
+      --chipOn:#1f3a5e;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans JP",sans-serif}
+
+    .app{max-width:1100px;margin:0 auto;padding:14px}
+
+    /* Top bar */
+    .topbar{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;position:sticky;top:10px;z-index:5}
+    .navBtn{background:transparent;border:1px solid var(--line);color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer}
+    .navBtn:hover{border-color:#3a4c68}
+
+    .centerToday{flex:1;min-width:0}
+    .todayTitle{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+    .todayTitle b{font-size:14px}
+    .todayTitle span{color:var(--muted);font-size:12px}
+
+    .chipsRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+    .chip{user-select:none;background:var(--chip);border:1px solid var(--line);color:var(--text);padding:7px 10px;border-radius:999px;cursor:pointer;font-size:12px;display:inline-flex;gap:8px;align-items:center}
+    .chip small{color:var(--muted)}
+    .chip.on{background:var(--chipOn);border-color:#345a8b}
+    .chip.disabled{opacity:.45;cursor:not-allowed}
+
+    .actions{display:flex;gap:8px;align-items:center}
+    .actBtn{background:var(--accent);border:none;color:#03101f;padding:9px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+    .actBtn.secondary{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:600}
+    .actBtn.danger{background:var(--danger);color:#1a0003}
+    .actBtn:disabled{opacity:.5;cursor:not-allowed}
+
+    /* Layout */
+    .grid{display:grid;grid-template-columns: 1.6fr 1fr;gap:12px;margin-top:12px}
+    @media (max-width: 900px){
+      .grid{grid-template-columns:1fr}
+      .topbar{position:static}
+    }
+
+    /* Calendar */
+    .cal{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+    .calHead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+    .calHead .monthLabel{font-weight:800}
+    .calHead .meta{color:var(--muted);font-size:12px}
+
+    .dow{display:grid;grid-template-columns:repeat(7,1fr);background:var(--panel2);border-bottom:1px solid var(--line)}
+    .dow div{padding:8px 10px;color:var(--muted);font-size:12px;text-align:center}
+
+    .cells{display:grid;grid-template-columns:repeat(7,1fr)}
+    .cell{min-height:92px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px;cursor:pointer;position:relative}
+    .cell:nth-child(7n){border-right:none}
+    .cell:hover{background:#0f1a2b}
+
+    .dateNum{font-weight:800;font-size:13px}
+    .mini{margin-top:6px;font-size:11px;color:var(--muted);line-height:1.25}
+    .mini b{color:var(--text)}
+
+    .tag{position:absolute;right:8px;top:8px;font-size:10px;padding:3px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+    .tag.today{border-color:var(--accent);color:var(--accent)}
+    .tag.blocked{border-color:var(--off);color:var(--off)}
+    .tag.hit40{border-color:var(--accent2);color:var(--accent2)}
+    .tag.done{border-color:var(--ok);color:var(--ok)}
+
+    .cell.dim{opacity:.45}
+    .cell.blocked{background:#0c111a}
+    .cell.selected{outline:2px solid var(--accent);outline-offset:-2px}
+
+    /* Side panel */
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+    .panel h3{margin:0 0 8px;font-size:14px}
+    .panel .row{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+    .panel .row b{color:var(--text)}
+    .panel hr{border:none;border-top:1px solid var(--line);margin:12px 0}
+
+    .list{display:flex;flex-wrap:wrap;gap:8px}
+    .pill{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 10px;font-size:12px;display:flex;gap:8px;align-items:center}
+    .pill small{color:var(--muted)}
+    .pill.done{border-color:#2d6b43;background:#0f2418}
+    .pill.todo{border-color:#5a2b33;background:#201014}
+
+    .panelBtns{display:flex;gap:8px;flex-wrap:wrap}
+
+    .hint{color:var(--muted);font-size:12px;line-height:1.5}
+
+    .footer{margin-top:10px;color:var(--muted);font-size:11px;line-height:1.4}
+    .footer code{color:#cfe1ff}
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <div class="topbar">
+      <button class="navBtn" id="prevMonth">◀ 前月</button>
+
+      <div class="centerToday">
+        <div class="todayTitle">
+          <b id="todayLabel">今日</b>
+          <span id="todaySub"></span>
+        </div>
+        <div class="chipsRow" id="todayChips"></div>
+      </div>
+
+      <div class="actions">
+        <button class="actBtn" id="submitBtn">完了（提出）</button>
+        <button class="actBtn secondary" id="editBtn">編集</button>
+      </div>
+
+      <button class="navBtn" id="nextMonth">次月 ▶</button>
+    </div>
+
+    <div class="grid">
+      <div class="cal" aria-label="calendar">
+        <div class="calHead">
+          <div>
+            <div class="monthLabel" id="monthLabel">YYYY-MM</div>
+            <div class="meta" id="rangeMeta"></div>
+          </div>
+          <div class="meta">
+            reverse固定 / 復習オフセット: 1,4,7,11,15,20
+          </div>
+        </div>
+        <div class="dow">
+          <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+        </div>
+        <div class="cells" id="cells"></div>
+      </div>
+
+      <div class="panel" id="detailPanel">
+        <h3>詳細</h3>
+        <div class="row" id="detailMeta"></div>
+        <hr>
+        <div id="detailBody"></div>
+        <hr>
+        <div class="panelBtns">
+          <button class="actBtn secondary" id="toggleBlockedBtn">予定日として追加/解除</button>
+          <button class="actBtn danger" id="resetBtn">初期化</button>
+        </div>
+        <div class="footer">
+          <div>・「予定日」は学習dayIndexが進みません。</div>
+          <div>・未完了タスクは carryover として次の学習日に繰り越し、以降の組み合わせは変化します。</div>
+          <div>・データは <code>localStorage</code> に保存されます。</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ===== Utilities =====
+  const OFFSETS = [1,4,7,11,15,20];
+
+  function pad2(n){ return String(n).padStart(2,'0'); }
+  function ymd(d){
+    const y=d.getFullYear();
+    const m=pad2(d.getMonth()+1);
+    const dd=pad2(d.getDate());
+    return `${y}-${m}-${dd}`;
+  }
+  function parseYMD(s){
+    const [y,m,d]=s.split('-').map(Number);
+    return new Date(y, m-1, d);
+  }
+  function addDays(date, n){
+    const d=new Date(date);
+    d.setDate(d.getDate()+n);
+    return d;
+  }
+  function sameYMD(a,b){ return ymd(a)===ymd(b); }
+  function isBefore(a,b){ return a.getTime()<b.getTime(); }
+
+  function monthStart(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
+  function monthEnd(d){ return new Date(d.getFullYear(), d.getMonth()+1, 0); }
+
+  function startOfCalendarGrid(monthDate){
+    const first=monthStart(monthDate);
+    const dow=first.getDay(); // 0 Sun
+    return addDays(first, -dow);
+  }
+
+  // ===== Storage =====
+  const LS_KEY = 'review_calendar_reverse_v1';
+
+  function loadState(){
+    try{
+      const raw=localStorage.getItem(LS_KEY);
+      if(!raw) return null;
+      return JSON.parse(raw);
+    }catch(e){
+      console.warn('loadState failed', e);
+      return null;
+    }
+  }
+
+  function saveState(){
+    const state = {
+      startDate: app.startDate,
+      blockedDates: Array.from(app.blockedDates),
+      progress: app.progress,
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+  }
+
+  function defaultState(){
+    const today = new Date();
+    return {
+      startDate: ymd(today),
+      blockedDates: [],
+      progress: {},
+    };
+  }
+
+  // ===== Planning logic (reverse fixed) =====
+  // newChapter(k) = 41 - k for k<=40
+  function newChapterForDayIndex(k){
+    if(k<=0) return null;
+    if(k<=40) return 41-k;
+    return null;
+  }
+
+  // Build mapping from date -> dayIndex (learning day index), skipping blocked dates.
+  // We build forward from startDate until we reach a target max dayIndex (or beyond by carries).
+  function buildDateToDayIndex(startDateStr, blockedDatesSet, maxDayIndex){
+    const start = parseYMD(startDateStr);
+    const map = new Map(); // dateStr -> k (or null if blocked or before start)
+    let k=0;
+    let d = new Date(start);
+    // iterate dates until k reaches maxDayIndex
+    // Also keep mapping for blocked days (k stays same) for UI.
+    while(k < maxDayIndex){
+      const ds = ymd(d);
+      if(blockedDatesSet.has(ds)){
+        map.set(ds, null);
+      }else{
+        k += 1;
+        map.set(ds, k);
+      }
+      d = addDays(d, 1);
+      // safety
+      if(map.size > 2000) break;
+    }
+    // Return also the last date included
+    const lastDate = addDays(d, -1);
+    return { map, lastDateStr: ymd(lastDate) };
+  }
+
+  // Compute planned tasks for dayIndex k given progress history.
+  // We follow the spec: tasks for k are (base new + base review offsets) + carryover(k)
+  // carryover is derived from previous days' unfinished tasks.
+  // IMPORTANT: When some review tasks are unfinished, they carryover as tasks (not reinserted by offsets).
+  // Implementation: simulate day-by-day building carryover.
+
+  function makeTaskId(type, k, chapter, sourceIndex){
+    if(type==='N') return `N-${k}-${chapter}`;
+    if(type==='R') return `R-${k}-${sourceIndex}-${chapter}`;
+    return `X-${k}-${chapter}`;
+  }
+
+  function buildPlan(startDateStr, blockedDatesSet, progress){
+    // We don't know how far we need to go because carryover can extend beyond 60.
+    // Strategy:
+    // 1) simulate dayIndex k from 1 upward.
+    // 2) stop when goal satisfied AND no carryover remains.
+    // Goal: complete through k=60 (40 new + 20 review-only) meaning: dayIndex>=60 and all tasks up to that day are done.
+
+    const MAX_HARD = 365; // guard
+    const dayPlans = new Map(); // k -> {newTask?, baseReviews[], carryIn[], tasks[]}
+    const carryover = new Map(); // k -> [taskObj]
+
+    function getCarry(k){
+      if(!carryover.has(k)) carryover.set(k, []);
+      return carryover.get(k);
+    }
+
+    // Helper: mark which tasks were done for a given date.
+    // progress[dateStr] = { locked:boolean, doneTaskIds: {id:true}, editedAt:number }
+
+    // We need mapping from dayIndex to dateStr (first occurrence). We'll build after we know max dayIndex.
+
+    // We simulate without dates first: progress is keyed by dateStr, so later we will map date->k.
+    // To incorporate progress, we must know which date corresponds to each k.
+
+    // We'll iteratively extend date mapping as we extend k.
+    // We'll keep a date cursor and assign each k to a date that is not blocked.
+
+    const start = parseYMD(startDateStr);
+    let dateCursor = new Date(start);
+    let k=0;
+    const kToDate = new Map(); // k -> dateStr
+    const dateToK = new Map(); // dateStr -> k or null
+
+    function advanceToNextLearningDay(){
+      while(true){
+        const ds = ymd(dateCursor);
+        if(blockedDatesSet.has(ds)){
+          dateToK.set(ds, null);
+          dateCursor = addDays(dateCursor, 1);
+          continue;
+        }
+        // learning day
+        k += 1;
+        const ds2 = ymd(dateCursor);
+        kToDate.set(k, ds2);
+        dateToK.set(ds2, k);
+        dateCursor = addDays(dateCursor, 1);
+        return;
+      }
+    }
+
+    function baseTasksForK(k){
+      const tasks=[];
+      // new
+      const ch = newChapterForDayIndex(k);
+      if(ch!==null){
+        tasks.push({ type:'N', chapter:ch, sourceIndex:null, id: makeTaskId('N', k, ch) });
+      }
+      // base reviews
+      for(const off of OFFSETS){
+        const j = k - off;
+        if(j<=0) continue;
+        const chj = newChapterForDayIndex(j);
+        if(chj===null) continue;
+        tasks.push({ type:'R', chapter:chj, sourceIndex:j, id: makeTaskId('R', k, chj, j) });
+      }
+      return tasks;
+    }
+
+    function isLocked(dateStr){
+      return !!(progress[dateStr] && progress[dateStr].locked);
+    }
+
+    function doneSet(dateStr){
+      const rec = progress[dateStr];
+      const s = new Set();
+      if(rec && rec.doneTaskIds){
+        for(const [id, val] of Object.entries(rec.doneTaskIds)){
+          if(val) s.add(id);
+        }
+      }
+      return s;
+    }
+
+    // We'll simulate until we can safely stop.
+    // Condition to stop: k>=60 AND no carryover pending for k+1 and beyond AND the last simulated day has no unfinished tasks.
+
+    let stopK = 0;
+    let safety=0;
+
+    while(true){
+      safety++;
+      if(safety>MAX_HARD){
+        console.warn('Reached MAX_HARD, stopping simulation.');
+        break;
+      }
+
+      // Ensure day k exists by assigning a date
+      advanceToNextLearningDay();
+      const dateStr = kToDate.get(k);
+
+      const carryIn = getCarry(k);
+      const base = baseTasksForK(k);
+
+      // Compose tasks: carryIn first, then base
+      // Keep stable ordering within each block.
+      const tasks = [...carryIn, ...base];
+
+      // Determine unfinished tasks if locked
+      let unfinished=[];
+      if(isLocked(dateStr)){
+        const done = doneSet(dateStr);
+        unfinished = tasks.filter(t => !done.has(t.id));
+      }else{
+        unfinished = []; // if not submitted, we don't propagate automatically
+      }
+
+      // Propagate unfinished to next learning dayIndex k+1
+      if(unfinished.length>0){
+        const next = getCarry(k+1);
+        next.push(...unfinished);
+      }
+
+      dayPlans.set(k, {
+        k,
+        dateStr,
+        carryIn: carryIn,
+        baseTasks: base,
+        tasks,
+        locked: isLocked(dateStr),
+        doneIds: Array.from(doneSet(dateStr)),
+      });
+
+      // Stopping check: we can stop after k>=60 when we have no pending carryover for k+1 and beyond.
+      // But carryover beyond k+1 might appear later only if k+1 has unfinished and locked. We simulate sequentially, so it's enough to check carryover.get(k+1) after locking.
+      // We'll require: k>=60 AND (carryover.get(k+1) missing or empty) AND we are locked through k (or at least k>=60 locked days won't create new carries).
+
+      const nextCarry = carryover.get(k+1);
+      if(k>=60 && (!nextCarry || nextCarry.length===0)){
+        stopK = k;
+        // We can stop; however for UI we want a bit of buffer to show completion highlight dates even on blocked days.
+        break;
+      }
+    }
+
+    // Provide convenience maps
+    return {
+      dayPlans,
+      kToDate,
+      dateToK,
+      lastPlannedDayIndex: stopK || k,
+    };
+  }
+
+  // ===== App state =====
+  const app = {
+    today: new Date(),
+    viewMonth: new Date(),
+    startDate: null,
+    blockedDates: new Set(),
+    progress: {}, // dateStr -> { locked:boolean, doneTaskIds:{}, editedAt:number }
+
+    selectedDate: null,
+    plan: null,
+
+    todayEditing: true,
+  };
+
+  // ===== DOM =====
+  const els = {
+    prevMonth: document.getElementById('prevMonth'),
+    nextMonth: document.getElementById('nextMonth'),
+    monthLabel: document.getElementById('monthLabel'),
+    rangeMeta: document.getElementById('rangeMeta'),
+    cells: document.getElementById('cells'),
+
+    todayLabel: document.getElementById('todayLabel'),
+    todaySub: document.getElementById('todaySub'),
+    todayChips: document.getElementById('todayChips'),
+    submitBtn: document.getElementById('submitBtn'),
+    editBtn: document.getElementById('editBtn'),
+
+    detailMeta: document.getElementById('detailMeta'),
+    detailBody: document.getElementById('detailBody'),
+    toggleBlockedBtn: document.getElementById('toggleBlockedBtn'),
+    resetBtn: document.getElementById('resetBtn'),
+    detailPanel: document.getElementById('detailPanel'),
+  };
+
+  // ===== Progress helpers =====
+  function getProgressRec(dateStr){
+    if(!app.progress[dateStr]){
+      app.progress[dateStr] = { locked:false, doneTaskIds:{}, editedAt:0 };
+    }
+    return app.progress[dateStr];
+  }
+
+  function setDone(dateStr, taskId, done){
+    const rec = getProgressRec(dateStr);
+    rec.doneTaskIds[taskId] = !!done;
+    rec.editedAt = Date.now();
+  }
+
+  function isDone(dateStr, taskId){
+    const rec = app.progress[dateStr];
+    return !!(rec && rec.doneTaskIds && rec.doneTaskIds[taskId]);
+  }
+
+  function lockDay(dateStr, locked){
+    const rec = getProgressRec(dateStr);
+    rec.locked = !!locked;
+    rec.editedAt = Date.now();
+  }
+
+  // 未提出のまま日付が過ぎた学習日は「未完了として自動提出」し、
+  // その日の全タスクを翌学習日にcarryoverさせる（ドミノ倒し）。
+  // ルール：今日より前の学習日で、(1) 予定日ではない (2) locked=false の日を対象に locked=true にする。
+  // doneTaskIds が空のままなので、その日の全タスクが未完了扱いとなりcarryoverされる。
+  function autoLockMissedDays(){
+    const todayStr = ymd(app.today);
+    const start = parseYMD(app.startDate);
+
+    // startDateが未来なら何もしない
+    if(isBefore(app.today, start)) return;
+
+    // 前日までを走査
+    let d = new Date(start);
+    while(true){
+      const ds = ymd(d);
+      if(ds === todayStr) break;
+
+      // 予定日は学習日ではないのでスキップ
+      if(!app.blockedDates.has(ds)){
+        const rec = getProgressRec(ds);
+        if(!rec.locked){
+          // 自動で未完了提出
+          rec.locked = true;
+          // doneTaskIdsは触らない（=何も完了していない）
+          rec.editedAt = Date.now();
+          console.log('[auto] missed day -> locked as unfinished:', ds);
+        }
+      }
+
+      d = addDays(d, 1);
+      // safety
+      if(d.getTime() - start.getTime() > 1000*60*60*24*2000) break;
+    }
+  }
+
+  // ===== Rendering =====
+  function rebuildPlan(){
+    app.plan = buildPlan(app.startDate, app.blockedDates, app.progress);
+    // For calendar rendering range meta
+    const lastK = app.plan.lastPlannedDayIndex;
+    const lastDate = app.plan.kToDate.get(lastK);
+    els.rangeMeta.textContent = `開始: ${app.startDate} / 予定: Day${lastK} まで（最終日: ${lastDate}）`;
+
+    // Debug first 12 learning days (as requested)
+    debugFirst12();
+  }
+
+  function debugFirst12(){
+    try{
+      const rows=[];
+      for(let k=1;k<=12;k++){
+        const p = app.plan.dayPlans.get(k);
+        if(!p) break;
+        const baseRev = p.baseTasks.filter(t=>t.type==='R').map(t=>t.chapter);
+        rows.push({
+          dayIndex:k,
+          date:p.dateStr,
+          newChapter: (p.baseTasks.find(t=>t.type==='N')||{}).chapter ?? '-',
+          baseReview: baseRev.join(','),
+          carryIn: p.carryIn.length,
+          totalTasks: p.tasks.length,
+          locked: p.locked
+        });
+      }
+      console.table(rows);
+    }catch(e){
+      console.warn('debugFirst12 failed', e);
+    }
+  }
+
+  function render(){
+    renderMonthLabel();
+    renderCalendar();
+    renderTodayBar();
+    renderDetails();
+  }
+
+  function renderMonthLabel(){
+    const y = app.viewMonth.getFullYear();
+    const m = app.viewMonth.getMonth()+1;
+    els.monthLabel.textContent = `${y}-${pad2(m)}`;
+  }
+
+  function dateInPlan(dateStr){
+    // A date is "in plan" if it's >= startDate and <= last planned date (including blocked in between)
+    const d = parseYMD(dateStr);
+    const start = parseYMD(app.startDate);
+    if(isBefore(d, start)) return false;
+    const lastK = app.plan.lastPlannedDayIndex;
+    const lastDateStr = app.plan.kToDate.get(lastK);
+    if(!lastDateStr) return true;
+    const end = parseYMD(lastDateStr);
+    return d.getTime() <= end.getTime();
+  }
+
+  function renderCalendar(){
+    els.cells.innerHTML='';
+
+    const gridStart = startOfCalendarGrid(app.viewMonth);
+    const lastDayOfMonth = monthEnd(app.viewMonth);
+    const gridEnd = addDays(lastDayOfMonth, 6 - lastDayOfMonth.getDay());
+
+    const todayStr = ymd(app.today);
+    const viewMonthIndex = app.viewMonth.getMonth();
+
+    // Determine special dates: day40 date and completion date
+    const day40Date = app.plan.kToDate.get(40);
+    const doneDate = app.plan.kToDate.get(app.plan.lastPlannedDayIndex);
+
+    let d = new Date(gridStart);
+    while(d.getTime() <= gridEnd.getTime()){
+      const ds = ymd(d);
+      const cell = document.createElement('div');
+      cell.className='cell';
+      cell.dataset.date = ds;
+
+      const isOtherMonth = d.getMonth() !== viewMonthIndex;
+      if(isOtherMonth) cell.classList.add('dim');
+
+      if(app.blockedDates.has(ds)) cell.classList.add('blocked');
+
+      if(app.selectedDate === ds) cell.classList.add('selected');
+
+      const inPlan = dateInPlan(ds);
+      if(!inPlan && !isOtherMonth){
+        // still show, but muted
+        cell.style.opacity = '0.35';
+      }
+
+      // date number
+      const dn = document.createElement('div');
+      dn.className='dateNum';
+      dn.textContent = String(d.getDate());
+      cell.appendChild(dn);
+
+      // tags
+      if(ds===todayStr){
+        const t=document.createElement('div');
+        t.className='tag today';
+        t.textContent='今日';
+        cell.appendChild(t);
+      }
+      if(app.blockedDates.has(ds)){
+        const t=document.createElement('div');
+        t.className='tag blocked';
+        t.textContent='予定';
+        cell.appendChild(t);
+      }
+      if(day40Date && ds===day40Date){
+        const t=document.createElement('div');
+        t.className='tag hit40';
+        t.textContent='40到達';
+        cell.appendChild(t);
+      }
+      if(doneDate && ds===doneDate){
+        const t=document.createElement('div');
+        t.className='tag done';
+        t.textContent='完了';
+        cell.appendChild(t);
+      }
+
+      // mini plan summary
+      const mini = document.createElement('div');
+      mini.className='mini';
+
+      const k = app.plan.dateToK.get(ds);
+      if(k===null){
+        mini.innerHTML = '<b>休み</b>';
+      } else if(typeof k === 'number'){
+        const p = app.plan.dayPlans.get(k);
+        const newTask = p ? p.baseTasks.find(t=>t.type==='N') : null;
+        const revCount = p ? p.tasks.filter(t=>t.type==='R').length : 0;
+        const newLabel = newTask ? newTask.chapter : '-';
+        mini.innerHTML = `Day <b>${k}</b><br>New: <b>${newLabel}</b><br>Rev: <b>${revCount}</b>`;
+      } else {
+        // before start or beyond planned range
+        mini.textContent = '';
+      }
+      cell.appendChild(mini);
+
+      cell.addEventListener('click', ()=>{
+        app.selectedDate = ds;
+        // if clicked date is outside plan but after start, we still allow toggling blocked.
+        render();
+      });
+
+      els.cells.appendChild(cell);
+      d = addDays(d, 1);
+    }
+  }
+
+  function renderTodayBar(){
+    const todayStr = ymd(app.today);
+    app.selectedDate = app.selectedDate || todayStr;
+
+    els.todayLabel.textContent = `今日: ${todayStr}`;
+
+    const k = app.plan.dateToK.get(todayStr);
+    const blocked = app.blockedDates.has(todayStr);
+
+    // Determine expected completion dates to show
+    const day40Date = app.plan.kToDate.get(40);
+    const doneDate = app.plan.kToDate.get(app.plan.lastPlannedDayIndex);
+
+    els.todaySub.textContent = `40到達: ${day40Date || '-'} / 完了: ${doneDate || '-'}`;
+
+    els.todayChips.innerHTML='';
+
+    // Disable if today is blocked or before start
+    const start = parseYMD(app.startDate);
+    const isBeforeStart = isBefore(app.today, start);
+
+    if(blocked){
+      const info = document.createElement('div');
+      info.className='hint';
+      info.textContent='今日は予定日（学習不可）';
+      els.todayChips.appendChild(info);
+      els.submitBtn.disabled = true;
+      els.editBtn.disabled = true;
+      return;
+    }
+    if(isBeforeStart){
+      const info = document.createElement('div');
+      info.className='hint';
+      info.textContent=`開始日（${app.startDate}）より前です。開始日を変更するには、コード内の初期化を編集するか、初期化後にstartDateを保存するUIを追加してください。`;
+      els.todayChips.appendChild(info);
+      els.submitBtn.disabled = true;
+      els.editBtn.disabled = true;
+      return;
+    }
+
+    els.submitBtn.disabled = false;
+    els.editBtn.disabled = false;
+
+    // tasks for today
+    const plan = (typeof k === 'number') ? app.plan.dayPlans.get(k) : null;
+    if(!plan){
+      const info = document.createElement('div');
+      info.className='hint';
+      info.textContent='今日は計画範囲外です（まだ計画が伸びていない可能性）。';
+      els.todayChips.appendChild(info);
+      els.submitBtn.disabled = true;
+      els.editBtn.disabled = true;
+      return;
+    }
+
+    const dateStr = todayStr;
+    const rec = getProgressRec(dateStr);
+
+    // Editing rules
+    // If locked and not in editing mode, chips are disabled.
+    const locked = !!rec.locked;
+
+    // In this app, "編集" toggles a local flag todayEditing. When locked, you must press "編集" to change.
+    const editable = (!locked) || app.todayEditing;
+
+    // Label for submit button
+    els.submitBtn.textContent = locked ? '再提出（再計画）' : '完了（提出）';
+
+    // Show chips
+    for(const t of plan.tasks){
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.dataset.id = t.id;
+      const done = isDone(dateStr, t.id);
+      if(done) chip.classList.add('on');
+      if(!editable) chip.classList.add('disabled');
+
+      const label = (t.type==='N') ? `新規 ${t.chapter}` : `復習 ${t.chapter}`;
+      const sub = (t.type==='R') ? `src Day${t.sourceIndex}` : `Day${plan.k}`;
+      chip.innerHTML = `<span>${label}</span><small>${sub}</small>`;
+
+      chip.addEventListener('click', ()=>{
+        if(!editable) return;
+        const nowDone = isDone(dateStr, t.id);
+        setDone(dateStr, t.id, !nowDone);
+        saveState();
+        render();
+      });
+
+      els.todayChips.appendChild(chip);
+    }
+
+    // Hint
+    const hint = document.createElement('div');
+    hint.className='hint';
+    hint.textContent = locked
+      ? (editable ? '編集モード：完了状態を修正して「再提出」すると再計画します。' : '提出済み：編集するには「編集」を押してください。')
+      : 'タスクをクリックして完了にし、「完了（提出）」で確定。未完了は次の学習日に繰り越し（再計画）。';
+    els.todayChips.appendChild(hint);
+  }
+
+  function renderDetails(){
+    const ds = app.selectedDate || ymd(app.today);
+    const d = parseYMD(ds);
+
+    const start = parseYMD(app.startDate);
+    const beforeStart = isBefore(d, start);
+
+    const k = app.plan.dateToK.get(ds);
+    const blocked = app.blockedDates.has(ds);
+
+    const day40Date = app.plan.kToDate.get(40);
+    const doneDate = app.plan.kToDate.get(app.plan.lastPlannedDayIndex);
+
+    const parts=[];
+    parts.push(`<b>${ds}</b>`);
+    if(ds===ymd(app.today)) parts.push(`<b style="color:var(--accent)">（今日）</b>`);
+    if(blocked) parts.push(`<b style="color:var(--off)">（予定日）</b>`);
+    if(day40Date && ds===day40Date) parts.push(`<b style="color:var(--accent2)">（40到達）</b>`);
+    if(doneDate && ds===doneDate) parts.push(`<b style="color:var(--ok)">（完了）</b>`);
+
+    let metaHtml = parts.join(' ');
+    if(typeof k==='number') metaHtml += ` <span style="color:var(--muted)">/ DayIndex: <b>${k}</b></span>`;
+    else if(k===null) metaHtml += ` <span style="color:var(--muted)">/ 学習日ではありません</span>`;
+    else if(beforeStart) metaHtml += ` <span style="color:var(--muted)">/ 開始前</span>`;
+
+    els.detailMeta.innerHTML = metaHtml;
+
+    // Body
+    const body = [];
+
+    if(beforeStart){
+      body.push(`<div class="hint">開始日（${app.startDate}）より前です。</div>`);
+      els.detailBody.innerHTML = body.join('');
+      els.toggleBlockedBtn.disabled = false;
+      return;
+    }
+
+    if(blocked){
+      body.push(`<div class="hint">この日は予定日です。学習タスクは割り当てられません。</div>`);
+      els.detailBody.innerHTML = body.join('');
+      els.toggleBlockedBtn.disabled = false;
+      return;
+    }
+
+    if(typeof k !== 'number'){
+      body.push(`<div class="hint">この日は学習日として割り当てられていません（計画範囲外の可能性）。</div>`);
+      els.detailBody.innerHTML = body.join('');
+      els.toggleBlockedBtn.disabled = false;
+      return;
+    }
+
+    const plan = app.plan.dayPlans.get(k);
+    if(!plan){
+      body.push(`<div class="hint">計画データが見つかりません。</div>`);
+      els.detailBody.innerHTML = body.join('');
+      els.toggleBlockedBtn.disabled = false;
+      return;
+    }
+
+    const rec = getProgressRec(ds);
+    const locked = !!rec.locked;
+
+    const baseNew = plan.baseTasks.filter(t=>t.type==='N');
+    const baseRev = plan.baseTasks.filter(t=>t.type==='R');
+    const carryIn = plan.carryIn;
+
+    body.push(`<div class="row"><span>提出: <b>${locked ? '済' : '未'}</b></span><span>タスク数: <b>${plan.tasks.length}</b></span><span>carryover: <b>${carryIn.length}</b></span></div>`);
+
+    // Lists
+    function renderTaskList(title, tasks){
+      const items=[];
+      for(const t of tasks){
+        const done = isDone(ds, t.id);
+        const cls = done ? 'pill done' : 'pill todo';
+        const label = (t.type==='N') ? `新規 ${t.chapter}` : `復習 ${t.chapter}`;
+        const meta = (t.type==='R') ? `src Day${t.sourceIndex}` : `Day${k}`;
+        items.push(`<div class="${cls}">${label} <small>${meta}</small></div>`);
+      }
+      return `
+        <div style="margin-top:10px">
+          <div style="color:var(--muted);font-size:12px;margin-bottom:6px">${title}</div>
+          <div class="list">${items.join('')}</div>
+        </div>
+      `;
+    }
+
+    body.push(renderTaskList('この日の全タスク（carryover + 本来の新規/復習）', plan.tasks));
+
+    // Distinguish base vs carryover
+    if(carryIn.length>0) body.push(renderTaskList('carryover（過去未完了の持ち越し）', carryIn));
+    if(baseNew.length>0) body.push(renderTaskList('本来の新規（reverse: 40→1）', baseNew));
+    if(baseRev.length>0) body.push(renderTaskList('本来の復習（オフセット参照）', baseRev));
+
+    els.detailBody.innerHTML = body.join('');
+    els.toggleBlockedBtn.disabled = false;
+  }
+
+  // ===== Actions =====
+  function goMonth(delta){
+    const d = new Date(app.viewMonth);
+    d.setMonth(d.getMonth()+delta);
+    app.viewMonth = d;
+    render();
+  }
+
+  function toggleBlocked(dateStr){
+    if(app.blockedDates.has(dateStr)) app.blockedDates.delete(dateStr);
+    else app.blockedDates.add(dateStr);
+    saveState();
+    rebuildPlan();
+    render();
+  }
+
+  function submitToday(){
+    const todayStr = ymd(app.today);
+    if(app.blockedDates.has(todayStr)) return;
+
+    const k = app.plan.dateToK.get(todayStr);
+    if(typeof k !== 'number') return;
+
+    // Lock and trigger replanning by simply rebuilding plan (buildPlan reads locked days and carries unfinished)
+    lockDay(todayStr, true);
+
+    // When submitting, if any task has no explicit done flag, treat as not done.
+    // (No change needed; absence defaults to false.)
+
+    saveState();
+    rebuildPlan();
+
+    // After submit, exit edit mode
+    app.todayEditing = false;
+    render();
+  }
+
+  function toggleEditToday(){
+    const todayStr = ymd(app.today);
+    const rec = getProgressRec(todayStr);
+    if(!rec.locked){
+      // If not locked, editing is always allowed; just a no-op with message.
+      app.todayEditing = true;
+    }else{
+      app.todayEditing = !app.todayEditing;
+    }
+    render();
+  }
+
+  function resetAll(){
+    if(!confirm('本当に初期化しますか？（予定日・進捗がすべて消えます）')) return;
+    localStorage.removeItem(LS_KEY);
+    init();
+  }
+
+  // ===== Init =====
+  function init(){
+    const st = loadState() || defaultState();
+    app.startDate = st.startDate;
+    app.blockedDates = new Set(st.blockedDates || []);
+    app.progress = st.progress || {};
+
+    app.today = new Date();
+    app.viewMonth = new Date(app.today.getFullYear(), app.today.getMonth(), 1);
+    app.selectedDate = ymd(app.today);
+    app.todayEditing = true;
+
+    // 追加仕様：提出せずに日付が過ぎた学習日は、自動で未完了提出として扱い、
+    // その日の全タスクをcarryover（ドミノ倒し）させる。
+    autoLockMissedDays();
+    saveState();
+
+    rebuildPlan();
+    render();
+
+    // Ensure selected date visible month
+    const sel = parseYMD(app.selectedDate);
+    app.viewMonth = new Date(sel.getFullYear(), sel.getMonth(), 1);
+    render();
+  }
+
+  // ===== Wire events =====
+  els.prevMonth.addEventListener('click', ()=>goMonth(-1));
+  els.nextMonth.addEventListener('click', ()=>goMonth(1));
+
+  els.toggleBlockedBtn.addEventListener('click', ()=>{
+    const ds = app.selectedDate || ymd(app.today);
+    toggleBlocked(ds);
+  });
+
+  els.submitBtn.addEventListener('click', submitToday);
+  els.editBtn.addEventListener('click', toggleEditToday);
+
+  els.resetBtn.addEventListener('click', resetAll);
+
+  // Start
+  init();
+
+})();
+</script>
+</body>
+</html>
